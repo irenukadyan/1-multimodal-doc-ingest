@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LLM",
+  "description": "Non-secret BYOM OpenAI-compatible LLM policy. Endpoints and API keys stay in .env via base_url_env and api_key_env.",
+  "type": "object",
+  "required": ["llm"],
+  "additionalProperties": false,
+  "properties": {
+    "llm": {
+      "type": "object",
+      "required": ["provider", "model"],
+      "additionalProperties": false,
+      "properties": {
+        "provider": { "type": "string", "enum": ["groq", "openai", "azure_openai", "ollama", "vllm", "openai_compatible"] },
+        "base_url_env": { "type": "string", "minLength": 1, "default": "LLM_BASE_URL" },
+        "base_url": { "type": "string", "minLength": 1 },
+        "model": { "type": "string", "minLength": 1 },
+        "temperature": { "type": "number", "minimum": 0, "maximum": 2, "default": 0 },
+        "timeout_seconds": { "type": "integer", "minimum": 1, "maximum": 600, "default": 30 },
+        "max_retries": { "type": "integer", "minimum": 1, "maximum": 10, "default": 4 },
+        "api_key_env": { "type": "string", "minLength": 1 },
+        "optional": { "type": "boolean", "default": true }
+      }
+    }
+  }
+}

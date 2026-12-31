@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Identity Profiles",
+  "description": "Matching weights and thresholds. Safety floors: auto_link >= 0.85, agreeing fields >= 2, runner_up_margin >= 0.03.",
+  "type": "object",
+  "required": ["active_profile", "profiles"],
+  "additionalProperties": false,
+  "properties": {
+    "active_profile": { "type": "string", "minLength": 1, "title": "Active profile" },
+    "profiles": {
+      "type": "object",
+      "title": "Profiles",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "version": { "type": "integer", "minimum": 1 },
+          "weights": {
+            "type": "object",
+            "title": "Field weights",
+            "minProperties": 1,
+            "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 }
+          },
+          "auto_link_threshold": { "type": "number", "minimum": 0.85, "maximum": 1, "default": 0.92 },
+          "review_threshold": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.7 },
+          "minimum_agreeing_fields": { "type": "integer", "minimum": 2, "maximum": 5, "default": 2 },
+          "minimum_evidence_coverage": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.6 },
+          "runner_up_margin": { "type": "number", "minimum": 0.03, "maximum": 1, "default": 0.08 },
+          "strong_identifier_types": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 },
+            "uniqueItems": true
+          },
+          "conflict_block_fields": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 },
+            "uniqueItems": true
+          }
+        }
+      }
+    }
+  }
+}

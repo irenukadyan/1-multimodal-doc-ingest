@@ -1,0 +1,31 @@
+{
+  "ocr": {
+    "provider": "azure",
+    "fallback": "byom_vlm",
+    "model_id": "prebuilt-layout",
+    "output_format": "markdown",
+    "endpoint_env": "AZURE_DOC_INTEL_ENDPOINT",
+    "api_key_env": "AZURE_DOC_INTEL_KEY",
+    "api_version": "2024-11-30",
+    "base_url_env": "OCR_VLM_BASE_URL",
+    "vlm_api_key_env": "GROQ_API_KEY",
+    "model": "qwen/qwen3.8-27b",
+    "timeout_seconds": 45,
+    "max_retries": 4
+  },
+  "annotation": {
+    "provider": "byom_vlm",
+    "fallback": "ocr",
+    "base_url_env": "ANNOTATION_VLM_BASE_URL",
+    "api_key_env": "GROQ_API_KEY",
+    "model": "qwen/qwen3.8-27b",
+    "timeout_seconds": 45,
+    "max_retries": 4,
+    "prompt": "Transcribe this embedded chart, diagram, or visual into an exact Markdown table or structured description (axes, labels, values, trends, nodes, and arrows/relationships). Mark unclear values [UNCLEAR]."
+  },
+  "hitl": {
+    "mode": "enabled",
+    "provider": "internal",
+    "allow_unsafe_auto_link": false
+  }
+}

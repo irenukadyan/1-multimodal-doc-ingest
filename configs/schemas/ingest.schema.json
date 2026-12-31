@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Ingest Pipeline",
+  "description": "Unified configuration for connectors, multi-format loaders, batching, guardrails, drift, and API server.",
+  "type": "object",
+  "required": ["domain", "input_source", "batch_processing", "extraction", "guardrails"],
+  "additionalProperties": false,
+  "properties": {
+    "domain": { "type": "string", "minLength": 1 },
+    "output_dir": { "type": "string", "minLength": 1, "default": "output" },
+    "input_source": {
+      "type": "object",
+      "required": ["connector", "supported_extensions"],
+      "additionalProperties": false,
+      "properties": {
+        "connector": { "type": "string", "minLength": 1 },
+        "source_dir": { "type": "string" },
+        "fallback_samples_dir": { "type": "string" },
+        "recursive_scan": { "type": "boolean", "default": true },
+        "supported_extensions": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 2 },
+          "uniqueItems": true
+        }
+      }
+    },
+    "batch_processing": {
+      "type": "object",
+      "required": ["max_workers", "micro_batch_size"],
+      "additionalProperties": false,
+      "properties": {
+        "max_workers": { "type": "integer", "minimum": 1, "maximum": 64, "default": 4 },
+        "micro_batch_size": { "type": "integer", "minimum": 1, "maximum": 1000, "default": 50 },
+        "dlq_filename": { "type": "string", "minLength": 1, "default": "dlq_errors.jsonl" }
+      }
+    },
+    "extraction": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "native_text_min_chars": { "type": "integer", "minimum": 1, "default": 50 },
+        "min_chars_per_page": { "type": "integer", "minimum": 1, "default": 200 },
+        "max_garbled_ratio": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.05 },
+        "visual_min_px": { "type": "integer", "minimum": 16, "default": 100 },
+        "vlm_dpi": { "type": "integer", "minimum": 72, "maximum": 600, "default": 300 },
+        "max_render_pixels": { "type": "integer", "minimum": 100000, "maximum": 100000000, "default": 16000000 },
+        "cleanup_scan_images": { "type": "boolean", "default": false },
+        "extract_pdf_visuals": { "type": "boolean", "default": true }
+      }
+    },
+    "guardrails": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_file_size_mb": { "type": "number", "minimum": 0.1, "maximum": 500, "default": 25 },
+        "max_pages": { "type": "integer", "minimum": 1, "maximum": 1000, "default": 50 },
+        "mask_pii_before_llm": { "type": "boolean", "default": true },
+        "quarantine_prompt_injection": { "type": "boolean", "default": true }
+      }
+    },
+    "drift": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "null_rate_threshold": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.2 },
+        "min_samples": { "type": "integer", "minimum": 1, "default": 5 }
+      }
+    },
+    "doc_types": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+    "extract_fields": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "active_profile": { "type": "string", "minLength": 1 },
+        "enable_llm_metadata_fallback": { "type": "boolean", "default": false },
+        "quarantine_new_entity_without_strong_evidence": { "type": "boolean", "default": false }
+      }
+    },
+    "access_labels": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "default_tenant_id": { "type": "string", "minLength": 1, "default": "default" },
+        "default_sensitivity": { "type": "string", "minLength": 1, "default": "restricted" },
+        "sensitivity_by_doc_type": {
+          "type": "object",
+          "additionalProperties": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "hitl_output": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": { "type": "string", "enum": ["catalog_only", "folder", "webhook"], "default": "catalog_only" },
+        "queue_dir": { "type": "string", "minLength": 1, "default": "hitl_queue" },
+        "webhook_url_env": { "type": "string", "minLength": 1, "default": "HITL_WEBHOOK_URL" },
+        "webhook_token_env": { "type": "string", "minLength": 1, "default": "HITL_WEBHOOK_TOKEN" },
+        "webhook_timeout_seconds": { "type": "integer", "minimum": 1, "maximum": 120, "default": 10 },
+        "webhook_max_retries": { "type": "integer", "minimum": 1, "maximum": 10, "default": 3 },
+        "confidence_threshold": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.85 }
+      }
+    },
+    "api": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "host": { "type": "string", "minLength": 1, "default": "127.0.0.1" },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535, "default": 8080 },
+        "max_body_bytes": { "type": "integer", "minimum": 1024, "maximum": 104857600, "default": 10485760 },
+        "api_key_env": { "type": "string", "minLength": 1, "default": "INGEST_API_KEY" },
+        "hitl_api_key_env": { "type": "string", "minLength": 1, "default": "HITL_API_KEY" },
+        "require_auth": { "type": "boolean", "default": false }
+      }
+    }
+  }
+}

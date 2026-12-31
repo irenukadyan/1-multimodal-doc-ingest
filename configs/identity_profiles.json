@@ -1,0 +1,47 @@
+{
+  "active_profile": "provider-clinical",
+  "profiles": {
+    "provider-clinical": {
+      "version": 1,
+      "weights": {
+        "name": 0.35,
+        "dob": 0.35,
+        "facility": 0.05,
+        "postal_code": 0.1
+      },
+      "auto_link_threshold": 0.92,
+      "review_threshold": 0.7,
+      "minimum_agreeing_fields": 2,
+      "minimum_evidence_coverage": 0.6,
+      "runner_up_margin": 0.08
+    },
+    "provider-revenue-cycle": {
+      "version": 1,
+      "weights": {
+        "name": 0.3,
+        "dob": 0.25,
+        "facility": 0.05,
+        "postal_code": 0.15
+      },
+      "auto_link_threshold": 0.92,
+      "review_threshold": 0.7,
+      "minimum_agreeing_fields": 2,
+      "minimum_evidence_coverage": 0.6,
+      "runner_up_margin": 0.08
+    },
+    "payer-claims": {
+      "version": 1,
+      "weights": {
+        "name": 0.3,
+        "dob": 0.35,
+        "facility": 0.0,
+        "postal_code": 0.1
+      },
+      "auto_link_threshold": 0.92,
+      "review_threshold": 0.7,
+      "minimum_agreeing_fields": 2,
+      "minimum_evidence_coverage": 0.6,
+      "runner_up_margin": 0.08
+    }
+  }
+}

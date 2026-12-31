@@ -1,0 +1,103 @@
+{
+  "domain": "healthcare",
+  "output_dir": "output",
+  "input_source": {
+    "connector": "local",
+    "source_dir": "",
+    "fallback_samples_dir": "samples",
+    "recursive_scan": true,
+    "supported_extensions": [
+      ".pdf",
+      ".docx",
+      ".png",
+      ".jpg",
+      ".jpeg",
+      ".tif",
+      ".tiff",
+      ".bmp",
+      ".webp",
+      ".txt",
+      ".md",
+      ".csv",
+      ".tsv",
+      ".json",
+      ".html",
+      ".htm"
+    ]
+  },
+  "batch_processing": {
+    "max_workers": 4,
+    "micro_batch_size": 50,
+    "dlq_filename": "dlq_errors.jsonl"
+  },
+  "extraction": {
+    "native_text_min_chars": 50,
+    "min_chars_per_page": 200,
+    "max_garbled_ratio": 0.05,
+    "visual_min_px": 100,
+    "vlm_dpi": 300,
+    "max_render_pixels": 16000000,
+    "cleanup_scan_images": false,
+    "extract_pdf_visuals": true
+  },
+  "guardrails": {
+    "max_file_size_mb": 25,
+    "max_pages": 50,
+    "mask_pii_before_llm": true,
+    "quarantine_prompt_injection": true
+  },
+  "drift": {
+    "null_rate_threshold": 0.2,
+    "min_samples": 5
+  },
+  "doc_types": [
+    "lab_report",
+    "clinical_note",
+    "discharge_summary",
+    "itemized_bill",
+    "cms1500_claim",
+    "radiology_report",
+    "general_document"
+  ],
+  "extract_fields": [
+    "doc_type",
+    "patient_name",
+    "dob",
+    "mrn",
+    "facility"
+  ],
+  "identity": {
+    "active_profile": "provider-clinical",
+    "enable_llm_metadata_fallback": false,
+    "quarantine_new_entity_without_strong_evidence": false
+  },
+  "access_labels": {
+    "default_tenant_id": "default",
+    "default_sensitivity": "restricted",
+    "sensitivity_by_doc_type": {
+      "itemized_bill": "billing",
+      "cms1500_claim": "billing",
+      "clinical_note": "clinical",
+      "discharge_summary": "clinical",
+      "lab_report": "clinical",
+      "radiology_report": "clinical"
+    }
+  },
+  "hitl_output": {
+    "mode": "catalog_only",
+    "queue_dir": "hitl_queue",
+    "webhook_url_env": "HITL_WEBHOOK_URL",
+    "webhook_token_env": "HITL_WEBHOOK_TOKEN",
+    "webhook_timeout_seconds": 10,
+    "webhook_max_retries": 3,
+    "confidence_threshold": 0.85
+  },
+  "api": {
+    "host": "127.0.0.1",
+    "port": 8080,
+    "max_body_bytes": 10485760,
+    "api_key_env": "INGEST_API_KEY",
+    "hitl_api_key_env": "HITL_API_KEY",
+    "require_auth": false
+  }
+}

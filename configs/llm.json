@@ -1,0 +1,12 @@
+{
+  "llm": {
+    "provider": "groq",
+    "base_url_env": "LLM_BASE_URL",
+    "model": "llama-3.3-70b-versatile",
+    "temperature": 0,
+    "timeout_seconds": 30,
+    "max_retries": 4,
+    "api_key_env": "GROQ_API_KEY",
+    "optional": true
+  }
+}

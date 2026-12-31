@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Facilities",
+  "description": "Facility names used to scope MRNs. Exact names as printed on documents.",
+  "type": "object",
+  "required": ["facilities"],
+  "additionalProperties": false,
+  "properties": {
+    "facilities": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true
+    }
+  }
+}

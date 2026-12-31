@@ -1,0 +1,97 @@
+{
+  "name": "multimodal-doc-ingest",
+  "version": "1.0.0",
+  "type": "doc_ingest",
+  "standalone": true,
+  "capabilities": [
+    "pluggable_connectors",
+    "multiformat_ingest",
+    "pdf_triage",
+    "docx_ingest",
+    "image_ocr",
+    "table_stitching",
+    "inline_visual_splicing",
+    "sha256_dedup",
+    "identity_resolution",
+    "hitl_review",
+    "hitl_webhook_sink",
+    "field_level_bbox_evidence",
+    "null_rate_drift",
+    "sidecar_contract"
+  ],
+  "supported_extensions": [
+    ".pdf",
+    ".docx",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".tif",
+    ".tiff",
+    ".bmp",
+    ".webp",
+    ".txt",
+    ".md",
+    ".csv",
+    ".tsv",
+    ".json",
+    ".html",
+    ".htm"
+  ],
+  "config_files": [
+    "configs/ingest.json",
+    "configs/identity_profiles.json",
+    "configs/facilities.json",
+    "configs/ocr.json",
+    "configs/llm.json"
+  ],
+  "config_schemas": {
+    "configs/ingest.json": "configs/schemas/ingest.schema.json",
+    "configs/identity_profiles.json": "configs/schemas/identity_profiles.schema.json",
+    "configs/facilities.json": "configs/schemas/facilities.schema.json",
+    "configs/ocr.json": "configs/schemas/ocr.schema.json",
+    "configs/llm.json": "configs/schemas/llm.schema.json"
+  },
+  "event_schema": "docs/EVENT_SCHEMA.md",
+  "events": [
+    "document.confirmed",
+    "document.quarantined",
+    "document.rejected",
+    "document.duplicate",
+    "document.hitl_resolved",
+    "drift.alert"
+  ],
+  "endpoints": {
+    "/health": "GET",
+    "/ready": "GET",
+    "/metrics": "GET",
+    "/drift": "GET",
+    "/audit": "GET",
+    "/hitl": "GET",
+    "/hitl/{doc_id}": "GET,POST",
+    "/catalog/{master_id}": "GET",
+    "/platform": "GET",
+    "/ingest": "POST",
+    "/ingest/path": "POST"
+  },
+  "contracts": {
+    "sidecar_schema": "1.0",
+    "catalog": "doc_id,file_sha256,master_id,status,rag_eligible,sidecar_path",
+    "ocr_result": "blocks[text,confidence,bbox,page]"
+  },
+  "composes_with": [
+    "adaptive-hybrid-rag",
+    "llm-guardrail-gateway",
+    "mcp-domain-agents"
+  ],
+  "studio": {
+    "auto_detect": true,
+    "config_ui_from_schema": true,
+    "monitoring_views": [
+      "ingest_volume",
+      "hitl_queue",
+      "null_rate_drift",
+      "ocr_route_mix",
+      "identity_status"
+    ]
+  }
+}
