@@ -10,6 +10,7 @@ from pathlib import Path
 
 from src.connectors import SourceConnector, SourceDocument, resolve_connector
 from src.pipeline import MultimodalIngestPipeline
+from src.sidecar import update_sidecar_versioning
 
 
 class BatchIngestRunner:
@@ -51,7 +52,29 @@ class BatchIngestRunner:
         exts = in_cfg.get("supported_extensions")
         recursive = bool(in_cfg.get("recursive_scan", True))
         docs = connector.list_documents(extensions=exts, recursive=recursive)
-        return self.run_documents(docs)
+        results = self.run_documents(docs)
+
+        v_cfg = self.pipeline.cfg.get("versioning", {})
+        root_dir = getattr(connector, "root", None)
+        if (
+            v_cfg.get("enabled", True)
+            and v_cfg.get("archive_missing_on_batch", True)
+            and root_dir is not None
+            and Path(root_dir).is_dir()
+        ):
+            archived = self.pipeline.catalog.archive_missing_sources(
+                {d.uri for d in docs},
+                root_prefix=str(Path(root_dir).resolve()),
+            )
+            for item in archived:
+                if item.get("sidecar_path"):
+                    update_sidecar_versioning(
+                        item["sidecar_path"],
+                        lifecycle_status="ARCHIVED",
+                        is_latest=False,
+                        rag_eligible=False,
+                    )
+        return results
 
     def run_documents(self, docs: list[SourceDocument], run_id: str | None = None) -> list[dict]:
         batch_run_id = run_id or f"run_{uuid.uuid4().hex[:12]}"

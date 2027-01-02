@@ -33,6 +33,7 @@ def build_sidecar(
     field_evidence: dict | None = None,
     access_labels: dict | None = None,
     metadata_source: str = "deterministic",
+    versioning: dict | None = None,
 ) -> dict:
     master_id = (resolution.get("master_id") or "").strip() if isinstance(resolution.get("master_id"), str) else None
     status = resolution.get("resolution_status") or "PENDING_HITL"
@@ -40,8 +41,26 @@ def build_sidecar(
         "INDIRECT_INJECTION_DETECTED",
         "LLM_IDENTITY_DISAGREEMENT",
     )
-    rag_eligible = status == "CONFIRMED" and bool(master_id) and not any(
-        f.startswith(blocked_flags) for f in (flags or [])
+    v = dict(versioning or {})
+    lifecycle_status = str(v.get("lifecycle_status") or "ACTIVE")
+    v_block = {
+        "logical_doc_id": v.get("logical_doc_id"),
+        "version_num": int(v.get("version_num", 1)),
+        "effective_year": v.get("effective_year"),
+        "effective_date": v.get("effective_date"),
+        "expiration_date": v.get("expiration_date"),
+        "source_version": v.get("source_version"),
+        "source_mtime": v.get("source_mtime"),
+        "lifecycle_status": lifecycle_status,
+        "is_latest": bool(v.get("is_latest", True)),
+        "superseded_by_doc_id": v.get("superseded_by_doc_id"),
+        "hierarchy": v.get("hierarchy") or {},
+    }
+    rag_eligible = (
+        status == "CONFIRMED"
+        and bool(master_id)
+        and lifecycle_status != "ARCHIVED"
+        and not any(f.startswith(blocked_flags) for f in (flags or []))
     )
     labels = dict(access_labels or {})
     labels.setdefault("tenant_id", "default")
@@ -66,6 +85,7 @@ def build_sidecar(
         "fields": fields or {},
         "field_evidence": field_evidence or {},
         "access_labels": labels,
+        "versioning": v_block,
         "metadata_source": metadata_source,
         "quality": quality,
         "ocr": ocr,
@@ -75,6 +95,39 @@ def build_sidecar(
         "flags": flags or [],
         "rag_eligible": rag_eligible,
     }
+
+
+def update_sidecar_versioning(
+    path: str | Path,
+    *,
+    version_num: int | None = None,
+    lifecycle_status: str | None = None,
+    is_latest: bool | None = None,
+    superseded_by_doc_id: str | None = ...,  # type: ignore[assignment]
+    rag_eligible: bool | None = None,
+) -> bool:
+    """Atomically update versioning lifecycle fields inside an existing sidecar JSON."""
+    target = Path(path)
+    if not target.exists():
+        return False
+    try:
+        data = json.loads(target.read_text(encoding="utf-8-sig"))
+    except Exception:
+        return False
+    v = dict(data.get("versioning") or {})
+    if version_num is not None:
+        v["version_num"] = int(version_num)
+    if lifecycle_status is not None:
+        v["lifecycle_status"] = lifecycle_status
+    if is_latest is not None:
+        v["is_latest"] = bool(is_latest)
+    if superseded_by_doc_id is not ...:
+        v["superseded_by_doc_id"] = superseded_by_doc_id
+    data["versioning"] = v
+    if rag_eligible is not None:
+        data["rag_eligible"] = bool(rag_eligible)
+    write_sidecar_atomic(data, target)
+    return True
 
 
 def write_sidecar_atomic(sidecar: dict, path: str | Path) -> Path:

@@ -57,6 +57,8 @@
     "itemized_bill",
     "cms1500_claim",
     "radiology_report",
+    "payer_contract",
+    "contract_amendment",
     "general_document"
   ],
   "extract_fields": [
@@ -80,8 +82,19 @@
       "clinical_note": "clinical",
       "discharge_summary": "clinical",
       "lab_report": "clinical",
-      "radiology_report": "clinical"
+      "radiology_report": "clinical",
+      "payer_contract": "contract",
+      "contract_amendment": "contract"
     }
+  },
+  "versioning": {
+    "enabled": true,
+    "retention_years": 5,
+    "max_superseded_versions": 0,
+    "archive_missing_on_batch": true,
+    "folder_hierarchy_roles": ["year", "payer", "provider"],
+    "supersede_on_newer_version": true,
+    "keep_superseded_rag_eligible": true
   },
   "hitl_output": {
     "mode": "catalog_only",

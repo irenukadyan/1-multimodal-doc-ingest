@@ -89,6 +89,22 @@
         }
       }
     },
+    "versioning": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": true },
+        "retention_years": { "type": "integer", "minimum": 0, "maximum": 100, "default": 5 },
+        "max_superseded_versions": { "type": "integer", "minimum": 0, "maximum": 500, "default": 0 },
+        "archive_missing_on_batch": { "type": "boolean", "default": true },
+        "folder_hierarchy_roles": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "supersede_on_newer_version": { "type": "boolean", "default": true },
+        "keep_superseded_rag_eligible": { "type": "boolean", "default": true }
+      }
+    },
     "hitl_output": {
       "type": "object",
       "additionalProperties": false,

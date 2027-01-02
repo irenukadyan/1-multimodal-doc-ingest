@@ -88,16 +88,25 @@ class LocalPathConnector:
             )
 
         docs: list[SourceDocument] = []
+        root_resolved = self.root.resolve()
         for f in files:
             stat = f.stat()
+            f_resolved = f.resolve()
+            rel_path = f.name if self.root.is_file() else f_resolved.relative_to(root_resolved).as_posix()
             docs.append(
                 SourceDocument(
-                    uri=str(f.resolve()),
+                    uri=str(f_resolved),
                     filename=f.name,
                     extension=f.suffix.lower(),
                     size_bytes=stat.st_size,
                     reader=f.read_bytes,
-                    metadata={"connector": self.name, "parent": str(f.parent)},
+                    metadata={
+                        "connector": self.name,
+                        "parent": str(f.parent),
+                        "root_dir": str(root_resolved if self.root.is_dir() else self.root.parent.resolve()),
+                        "relative_path": rel_path,
+                        "source_mtime": stat.st_mtime,
+                    },
                 )
             )
         return docs

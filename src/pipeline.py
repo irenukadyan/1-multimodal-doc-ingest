@@ -28,7 +28,8 @@ from src.identity_store import IdentityStore
 from src.llm_client import ResilientLLMClient, parse_json_response
 from src.ocr_providers import OcrProvider, get_annotation_provider, get_ocr_provider
 from src.quality_gate import assess_text
-from src.sidecar import build_sidecar, write_sidecar_atomic
+from src.sidecar import build_sidecar, update_sidecar_versioning, write_sidecar_atomic
+from src.versioning import compute_logical_doc_id, extract_hierarchy_metadata
 
 
 def extract_fields(text: str | None) -> dict:
@@ -86,6 +87,10 @@ def extract_access_metadata(text: str | None) -> dict:
 def infer_doc_type(filename: str, text: str) -> str:
     low_name = filename.lower()
     low_text = (text or "")[:3000].lower()
+    if "amendment" in low_name or "addendum" in low_name or "contract amendment" in low_text:
+        return "contract_amendment"
+    if "contract" in low_name or "fee schedule" in low_text or "payer agreement" in low_text or "reimbursement agreement" in low_text:
+        return "payer_contract"
     if "cms" in low_name or "health insurance claim form" in low_text:
         return "cms1500_claim"
     if "bill" in low_name or "itemized statement" in low_text:
@@ -659,6 +664,32 @@ class MultimodalIngestPipeline:
                 source=doc_id,
                 field_confidence=pre_field_conf or None,
             )
+            # Payer/provider contracts are keyed by (payer, provider) rather than patient MRN/DOB
+            if (
+                not resolution.get("master_id")
+                and doc_type in ("payer_contract", "contract_amendment")
+            ):
+                v_cfg_pre = self.cfg.get("versioning", {})
+                h_pre = extract_hierarchy_metadata(
+                    source_uri=source_uri,
+                    filename=filename,
+                    text=text,
+                    source_metadata=source_metadata,
+                    folder_hierarchy_roles=v_cfg_pre.get("folder_hierarchy_roles"),
+                )
+                payer_v = h_pre.get("payer")
+                prov_v = h_pre.get("provider")
+                if payer_v or prov_v:
+                    ctr_key = f"{(payer_v or '').lower()}|{(prov_v or '').lower()}"
+                    ctr_mid = "ME-CTR-" + hashlib.sha256(ctr_key.encode("utf-8")).hexdigest()[:12].upper()
+                    resolution = {
+                        **resolution,
+                        "master_id": ctr_mid,
+                        "resolution_status": "CONFIRMED",
+                        "reason": "CONTRACT_PARTY_IDENTITY",
+                        "identity": {"name": f"{payer_v or ''} / {prov_v or ''}".strip(" /"), "facility": prov_v},
+                        "evidence": {"payer": payer_v, "provider": prov_v},
+                    }
         else:
             resolution = {
                 "master_id": None,
@@ -706,6 +737,43 @@ class MultimodalIngestPipeline:
         access_labels = self._build_access_labels(det_doc_type, fields, text, source_metadata)
         unclear_count = text.count("[UNCLEAR]")
 
+        v_cfg = self.cfg.get("versioning", {})
+        versioning_enabled = bool(v_cfg.get("enabled", True))
+        hierarchy = extract_hierarchy_metadata(
+            source_uri=source_uri,
+            filename=filename,
+            text=text,
+            source_metadata=source_metadata,
+            folder_hierarchy_roles=v_cfg.get("folder_hierarchy_roles"),
+        )
+        logical_doc_id = (
+            compute_logical_doc_id(
+                tenant_id=access_labels["tenant_id"],
+                master_id=master_id,
+                doc_type=doc_type,
+                filename=filename,
+                payer=hierarchy.get("payer"),
+                provider=hierarchy.get("provider"),
+                is_amendment=bool(hierarchy.get("is_amendment")),
+            )
+            if versioning_enabled
+            else None
+        )
+        versioning_info = {
+            "logical_doc_id": logical_doc_id,
+            "version_num": 1,
+            "effective_year": hierarchy.get("effective_year"),
+            "effective_date": hierarchy.get("effective_date"),
+            "expiration_date": hierarchy.get("expiration_date"),
+            "source_version": hierarchy.get("source_version"),
+            "source_version_rank": hierarchy.get("source_version_rank", 0.0),
+            "source_mtime": hierarchy.get("source_mtime"),
+            "lifecycle_status": "ACTIVE",
+            "is_latest": True,
+            "superseded_by_doc_id": None,
+            "hierarchy": hierarchy,
+        }
+
         sc_path = self.out_dir / "sidecars" / f"{doc_id}.json"
         sidecar = build_sidecar(
             doc_id=doc_id,
@@ -728,6 +796,7 @@ class MultimodalIngestPipeline:
             field_evidence=field_evidence,
             access_labels=access_labels,
             metadata_source=metadata_source,
+            versioning=versioning_info,
         )
         write_sidecar_atomic(sidecar, sc_path)
 
@@ -758,6 +827,7 @@ class MultimodalIngestPipeline:
             flags=flags,
             unclear_count=unclear_count,
             access_labels=access_labels,
+            versioning=versioning_info,
         )
         if not inserted:
             # Another thread beat us inserting the same file_sha256; clean up orphan outputs.
@@ -781,6 +851,31 @@ class MultimodalIngestPipeline:
                 "duplicate": True,
             }
 
+        # Reconcile version chain (ACTIVE / SUPERSEDED / ARCHIVED) and sync sidecars
+        if versioning_enabled and logical_doc_id and status == "CONFIRMED" and v_cfg.get("supersede_on_newer_version", True):
+            changed_versions = self.catalog.reconcile_versions(
+                logical_doc_id,
+                retention_years=v_cfg.get("retention_years", 5),
+                max_superseded_versions=v_cfg.get("max_superseded_versions"),
+                keep_superseded_rag_eligible=bool(v_cfg.get("keep_superseded_rag_eligible", True)),
+            )
+            for ch in changed_versions:
+                if ch.get("sidecar_path"):
+                    update_sidecar_versioning(
+                        ch["sidecar_path"],
+                        version_num=ch["version_num"],
+                        lifecycle_status=ch["lifecycle_status"],
+                        is_latest=ch["is_latest"],
+                        superseded_by_doc_id=ch["superseded_by_doc_id"],
+                        rag_eligible=ch["rag_eligible"],
+                    )
+                if ch["doc_id"] == doc_id:
+                    versioning_info["version_num"] = ch["version_num"]
+                    versioning_info["lifecycle_status"] = ch["lifecycle_status"]
+                    versioning_info["is_latest"] = ch["is_latest"]
+                    versioning_info["superseded_by_doc_id"] = ch["superseded_by_doc_id"]
+                    eligible = 1 if ch["rag_eligible"] else 0
+
         return {
             "doc_id": doc_id,
             "run_id": run_id,
@@ -793,6 +888,7 @@ class MultimodalIngestPipeline:
             "reason": reason,
             "rag_eligible": bool(eligible),
             "access_labels": access_labels,
+            "versioning": versioning_info,
             "field_evidence": field_evidence,
             "hitl_dispatch": dispatch,
             "metadata_source": metadata_source,
